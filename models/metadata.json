@@ -1,0 +1,174 @@
+{
+  "selected_model_name": "Random Forest",
+  "class_names": [
+    "Lancar",
+    "Padat",
+    "Ramai"
+  ],
+  "class_colors": {
+    "Lancar": "#10b981",
+    "Padat": "#ef4444",
+    "Ramai": "#f59e0b"
+  },
+  "sklearn_version": "1.9.1",
+  "use_5_classes": false,
+  "training_time_seconds": 321.93,
+  "feature_dim": 303,
+  "roi_config": {
+    "image_width": 320,
+    "image_height": 240,
+    "top_crop_ratio": 0.35
+  },
+  "mapping_config": {
+    "Empty": "Lancar",
+    "Low": "Lancar",
+    "Medium": "Ramai",
+    "High": "Padat",
+    "Traffic Jam": "Padat"
+  },
+  "models_evaluation": {
+    "K-Nearest Neighbors (KNN)": {
+      "cv_f1_macro_mean": 0.7444863153657674,
+      "cv_f1_macro_std": 0.03174817794840179,
+      "test_accuracy": 0.83125,
+      "test_macro_f1": 0.7879629340377208,
+      "test_weighted_f1": 0.8279084620217356,
+      "test_macro_precision": 0.7958167814036036,
+      "test_macro_recall": 0.7838541666666666,
+      "best_params": {
+        "model__n_neighbors": 7,
+        "model__weights": "distance"
+      },
+      "classification_report": {
+        "Lancar": {
+          "precision": 0.8156028368794326,
+          "recall": 0.8984375,
+          "f1-score": 0.8550185873605948,
+          "support": 128.0
+        },
+        "Padat": {
+          "precision": 0.9354838709677419,
+          "recall": 0.90625,
+          "f1-score": 0.9206349206349206,
+          "support": 128.0
+        },
+        "Ramai": {
+          "precision": 0.6363636363636364,
+          "recall": 0.546875,
+          "f1-score": 0.5882352941176471,
+          "support": 64.0
+        },
+        "accuracy": 0.83125,
+        "macro avg": {
+          "precision": 0.7958167814036036,
+          "recall": 0.7838541666666666,
+          "f1-score": 0.7879629340377208,
+          "support": 320.0
+        },
+        "weighted avg": {
+          "precision": 0.8277074104115971,
+          "recall": 0.83125,
+          "f1-score": 0.8279084620217356,
+          "support": 320.0
+        }
+      },
+      "classification_report_str": "              precision    recall  f1-score   support\n\n      Lancar       0.82      0.90      0.86       128\n       Padat       0.94      0.91      0.92       128\n       Ramai       0.64      0.55      0.59        64\n\n    accuracy                           0.83       320\n   macro avg       0.80      0.78      0.79       320\nweighted avg       0.83      0.83      0.83       320\n"
+    },
+    "Support Vector Machine (SVM RBF)": {
+      "cv_f1_macro_mean": 0.7591445594965731,
+      "cv_f1_macro_std": 0.026699318342525147,
+      "test_accuracy": 0.834375,
+      "test_macro_f1": 0.8004122830653774,
+      "test_weighted_f1": 0.8345104877099487,
+      "test_macro_precision": 0.8021279671552896,
+      "test_macro_recall": 0.7994791666666666,
+      "best_params": {
+        "model__C": 10.0,
+        "model__class_weight": "balanced",
+        "model__gamma": "scale"
+      },
+      "classification_report": {
+        "Lancar": {
+          "precision": 0.837037037037037,
+          "recall": 0.8828125,
+          "f1-score": 0.8593155893536122,
+          "support": 128.0
+        },
+        "Padat": {
+          "precision": 0.9344262295081968,
+          "recall": 0.890625,
+          "f1-score": 0.912,
+          "support": 128.0
+        },
+        "Ramai": {
+          "precision": 0.6349206349206349,
+          "recall": 0.625,
+          "f1-score": 0.6299212598425197,
+          "support": 64.0
+        },
+        "accuracy": 0.834375,
+        "macro avg": {
+          "precision": 0.8021279671552896,
+          "recall": 0.7994791666666666,
+          "f1-score": 0.8004122830653774,
+          "support": 320.0
+        },
+        "weighted avg": {
+          "precision": 0.8355694336022204,
+          "recall": 0.834375,
+          "f1-score": 0.8345104877099487,
+          "support": 320.0
+        }
+      },
+      "classification_report_str": "              precision    recall  f1-score   support\n\n      Lancar       0.84      0.88      0.86       128\n       Padat       0.93      0.89      0.91       128\n       Ramai       0.63      0.62      0.63        64\n\n    accuracy                           0.83       320\n   macro avg       0.80      0.80      0.80       320\nweighted avg       0.84      0.83      0.83       320\n"
+    },
+    "Random Forest": {
+      "cv_f1_macro_mean": 0.759233911197199,
+      "cv_f1_macro_std": 0.04648893254723833,
+      "test_accuracy": 0.8375,
+      "test_macro_f1": 0.8133237471910241,
+      "test_weighted_f1": 0.8417027823435147,
+      "test_macro_precision": 0.810532507739938,
+      "test_macro_recall": 0.8203125,
+      "best_params": {
+        "model__class_weight": "balanced",
+        "model__max_depth": 25,
+        "model__n_estimators": 200
+      },
+      "classification_report": {
+        "Lancar": {
+          "precision": 0.872,
+          "recall": 0.8515625,
+          "f1-score": 0.8616600790513834,
+          "support": 128.0
+        },
+        "Padat": {
+          "precision": 0.9411764705882353,
+          "recall": 0.875,
+          "f1-score": 0.9068825910931174,
+          "support": 128.0
+        },
+        "Ramai": {
+          "precision": 0.618421052631579,
+          "recall": 0.734375,
+          "f1-score": 0.6714285714285714,
+          "support": 64.0
+        },
+        "accuracy": 0.8375,
+        "macro avg": {
+          "precision": 0.810532507739938,
+          "recall": 0.8203125,
+          "f1-score": 0.8133237471910241,
+          "support": 320.0
+        },
+        "weighted avg": {
+          "precision": 0.84895479876161,
+          "recall": 0.8375,
+          "f1-score": 0.8417027823435147,
+          "support": 320.0
+        }
+      },
+      "classification_report_str": "              precision    recall  f1-score   support\n\n      Lancar       0.87      0.85      0.86       128\n       Padat       0.94      0.88      0.91       128\n       Ramai       0.62      0.73      0.67        64\n\n    accuracy                           0.84       320\n   macro avg       0.81      0.82      0.81       320\nweighted avg       0.85      0.84      0.84       320\n"
+    }
+  }
+}

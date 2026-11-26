@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Deteksi Kemacetan Lalu Lintas | Machine Learning Klasik</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+    <!-- Header Aplikasi -->
+    <header class="app-header">
+        <div class="header-container">
+            <div class="header-brand">
+                <div class="brand-icon">&#128663;</div>
+                <div>
+                    <h1 class="brand-title">Deteksi Kemacetan Lalu Lintas</h1>
+                    <p class="brand-subtitle">Klasifikasi Citra Berbasis Computer Vision & Machine Learning Klasik</p>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab -->
+            <nav class="tabs-nav">
+                <button class="tab-btn active" data-tab="tab-upload">Upload Gambar</button>
+                <button class="tab-btn" data-tab="tab-camera">Kamera Live</button>
+                <button class="tab-btn" data-tab="tab-about">Tentang Model</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="main-container">
+
+        <!-- Banner Peringatan jika Model Belum Dilatih -->
+        {% if not model_ready %}
+        <div class="alert-banner alert-warning">
+            <strong>Pemberitahuan Sistem:</strong> Model machine learning belum dilatih. Harap jalankan perintah <code>python train.py</code> di terminal untuk melatih model sebelum melakukan analisis.
+        </div>
+        {% endif %}
+
+        <!-- ===================================================================
+             TAB 1: UPLOAD GAMBAR
+             =================================================================== -->
+        <section id="tab-upload" class="tab-content active">
+            <div class="grid-layout">
+                
+                <!-- Kolom Kiri: Input Gambar -->
+                <div class="card">
+                    <h2 class="card-title">Pilih atau Unggah Citra Lalu Lintas</h2>
+                    
+                    <div id="dropzone" class="dropzone">
+                        <div class="dropzone-icon">&#128194;</div>
+                        <div class="dropzone-text">Tarik & Lepas gambar di sini, atau klik untuk memilih</div>
+                        <div class="dropzone-hint">Format yang didukung: JPG, JPEG, PNG, BMP (Maksimal 10 MB)</div>
+                        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/bmp" style="display: none;">
+                    </div>
+
+                    <div id="uploadAlert" class="alert-banner alert-danger" style="display: none; margin-top: 1rem;"></div>
+
+                    <div id="uploadPreviewBox" class="image-preview-box" style="display: none;">
+                        <img id="uploadPreviewImg" alt="Pratinjau Citra">
+                    </div>
+
+                    <div style="margin-top: 1.25rem;">
+                        <button id="btnAnalyze" class="btn btn-primary" style="width: 100%;" disabled>
+                            Analisis Kemacetan
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Hasil Analisis -->
+                <div class="card">
+                    <h2 class="card-title">Hasil Analisis & Estimasi Kepadatan</h2>
+
+                    <div id="uploadResultBox" style="display: none;">
+                        <div id="uploadStatusBadge" class="status-badge Lancar">
+                            <span class="status-dot"></span>
+                            <span id="uploadStatusText">Lancar</span>
+                            <span id="uploadConfidenceText" style="font-size: 1rem; opacity: 0.85; margin-left: auto;">95.0%</span>
+                        </div>
+
+                        <div style="margin-bottom: 1.25rem;">
+                            <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-main);">
+                                Probabilitas per Tingkat Kepadatan:
+                            </h3>
+                            <div id="uploadProbContainer" class="prob-list">
+                                <!-- Diisi secara dinamis oleh JavaScript -->
+                            </div>
+                        </div>
+
+                        <div style="background-color: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem;">
+                            <h4 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.35rem; color: var(--text-main);">
+                                Wilayah Analisis (Region of Interest / ROI):
+                            </h4>
+                            <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">
+                                Kotak batas berwarna pada gambar di sebelah kiri menunjukkan area jalan raya yang dianalisis oleh model. 35% bagian atas (area langit & latar belakang jauh) secara otomatis dipotong guna mencegah noise visual dan bias lingkungan.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="uploadEmptyState" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+                        <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">&#128652;</div>
+                        <p style="font-weight: 600;">Belum Ada Analisis</p>
+                        <p style="font-size: 0.85rem; margin-top: 0.25rem;">Unggah gambar jalan raya atau kamera CCTV di sebelah kiri, lalu tekan tombol "Analisis Kemacetan".</p>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 2: KAMERA LIVE
+             =================================================================== -->
+        <section id="tab-camera" class="tab-content">
+            <div class="grid-layout">
+                
+                <!-- Kolom Kiri: Video Feed -->
+                <div class="card">
+                    <h2 class="card-title">Streaming Webcam / Kamera Lalu Lintas</h2>
+
+                    <div class="camera-container">
+                        <video id="cameraVideo" autoplay playsinline muted style="display: none;"></video>
+                        <div id="cameraPlaceholder" class="camera-placeholder">
+                            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">&#128249;</div>
+                            <p style="font-weight: 600;">Kamera Belum Aktif</p>
+                            <p style="font-size: 0.85rem; margin-top: 0.25rem;">Pilih perangkat kamera dan klik "Mulai Kamera" di bawah ini.</p>
+                        </div>
+                    </div>
+
+                    <canvas id="hiddenCanvas" style="display: none;"></canvas>
+
+                    <div id="cameraAlert" class="alert-banner alert-danger" style="display: none; margin-top: 1rem;"></div>
+
+                    <div class="camera-controls">
+                        <select id="cameraSelect" class="camera-select">
+                            <option value="">Memuat daftar kamera...</option>
+                        </select>
+                        <button id="btnCameraStart" class="btn btn-primary">Mulai Kamera</button>
+                        <button id="btnCameraStop" class="btn btn-danger" disabled>Hentikan</button>
+                    </div>
+
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.75rem;">
+                        <strong>Tips Demo:</strong> Arahkan kamera webcam ke video lalu lintas di YouTube atau layar ponsel untuk menguji deteksi secara dinamis.
+                    </p>
+                </div>
+
+                <!-- Kolom Kanan: Hasil Realtime & Grafik -->
+                <div class="card">
+                    <h2 class="card-title">Status Kepadatan Real-time</h2>
+
+                    <div id="liveStatusBadge" class="status-badge Lancar">
+                        <span class="status-dot"></span>
+                        <span id="liveStatusText">Menunggu Stream...</span>
+                        <span id="liveConfidenceText" style="font-size: 1rem; opacity: 0.85; margin-left: auto;">--</span>
+                    </div>
+
+                    <div>
+                        <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-main);">
+                            Probabilitas Saat Ini:
+                        </h3>
+                        <div id="liveProbContainer" class="prob-list">
+                            <div class="prob-item">
+                                <div class="prob-item-header"><span>Lancar</span><span>--%</span></div>
+                                <div class="prob-track"><div class="prob-fill Lancar" style="width: 0%;"></div></div>
+                            </div>
+                            <div class="prob-item">
+                                <div class="prob-item-header"><span>Ramai</span><span>--%</span></div>
+                                <div class="prob-track"><div class="prob-fill Ramai" style="width: 0%;"></div></div>
+                            </div>
+                            <div class="prob-item">
+                                <div class="prob-item-header"><span>Padat</span><span>--%</span></div>
+                                <div class="prob-track"><div class="prob-fill Padat" style="width: 0%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grafik Riwayat Keyakinan -->
+                    <div class="history-canvas-box">
+                        <div class="history-title">
+                            <span>Riwayat Keyakinan Deteksi</span>
+                            <span>Voting 5 Frame Smoothing</span>
+                        </div>
+                        <canvas id="historyCanvas"></canvas>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 3: TENTANG MODEL & EVALUASI
+             =================================================================== -->
+        <section id="tab-about" class="tab-content">
+            <div class="about-grid">
+                
+                <!-- Kartu Ringkasan Metrik -->
+                <div class="card">
+                    <h2 class="card-title">Ringkasan Kinerja Model Terpilih</h2>
+                    <div class="stats-row">
+                        <div class="stat-card">
+                            <div id="statModelName" class="stat-val" style="font-size: 1.4rem;">Random Forest</div>
+                            <div class="stat-label">Model Terbaik Terpilih</div>
+                        </div>
+                        <div class="stat-card">
+                            <div id="statAccuracy" class="stat-val">83.8%</div>
+                            <div class="stat-label">Akurasi Data Uji (Test)</div>
+                        </div>
+                        <div class="stat-card">
+                            <div id="statMacroF1" class="stat-val">0.8133</div>
+                            <div class="stat-label">Macro-F1 Data Uji</div>
+                        </div>
+                        <div class="stat-card">
+                            <div id="statCVScore" class="stat-val">0.7592</div>
+                            <div class="stat-label">Validasi 5-Fold CV (F1-Macro)</div>
+                        </div>
+                    </div>
+
+                    <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 0.75rem;">Perbandingan Ketiga Model (Data Uji Independen)</h3>
+                    <div class="table-responsive">
+                        <table class="table-model">
+                            <thead>
+                                <tr>
+                                    <th>Model</th>
+                                    <th>5-Fold CV F1-Macro</th>
+                                    <th>Test Accuracy</th>
+                                    <th>Test Macro-F1</th>
+                                    <th>Parameter Terbaik</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparisonTableBody">
+                                <tr><td colspan="5" style="text-align:center;">Memuat data evaluasi...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Confusion Matrix & Feature Importance -->
+                <div class="grid-layout">
+                    
+                    <div class="card">
+                        <h2 class="card-title">Matriks Kebingungan (Confusion Matrix)</h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                            Evaluasi performa prediksi model terhadap data uji independen (320 citra).
+                        </p>
+                        <div class="eval-image-box">
+                            <img src="/outputs/confusion_matrix.png" alt="Confusion Matrix 3 Model" onerror="this.src='/static/img/placeholder.png';">
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2 class="card-title">Pentingnya Fitur (Feature Importance)</h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                            Kontribusi relatif kelompok fitur dan 10 fitur individual paling berpengaruh pada Random Forest.
+                        </p>
+                        <div class="eval-image-box">
+                            <img src="/outputs/feature_importance.png" alt="Grafik Feature Importance" onerror="this.src='/static/img/placeholder.png';">
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Penjelasan Ilmiah / Metodologi -->
+                <div class="card">
+                    <h2 class="card-title">Metodologi & Rekayasa Fitur Klasik</h2>
+                    <div style="font-size: 0.9rem; color: var(--text-main); line-height: 1.6;">
+                        <p style="margin-bottom: 0.75rem;">
+                            Sistem ini dirancang murni menggunakan <strong>Machine Learning Klasik</strong> tanpa deep learning (tanpa CNN, YOLO, TensorFlow, atau PyTorch). Pendekatan ini memanfaatkan rekayasa fitur berbasis computer vision manual yang efisien, ringan di CPU, dan mudah diinterpretasikan saat presentasi:
+                        </p>
+                        <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+                            <li><strong>Region of Interest (ROI) Jalan:</strong> Memotong 35% bagian atas gambar untuk mengeliminasi langit dan bangunan, sehingga model hanya fokus pada permukaan jalan raya.</li>
+                            <li><strong>Kepadatan Tepi (Canny Edge Density):</strong> Mengukur proporsi tepi kendaraan baik secara global maupun pada grid spasial 3x3. Kepadatan tepi meningkat signifikan saat jalan dipadati kendaraan.</li>
+                            <li><strong>Histogram Warna HSV:</strong> Menguraikan distribusi warna jalan dan kendaraan (Hue, Saturation, Value) dengan 8 bin per kanal (total 24 fitur).</li>
+                            <li><strong>Histogram of Oriented Gradients (HOG):</strong> Mengekstrak informasi kontur, siluet bodi mobil, dan garis jalur jalan pada citra grayscale berukuran 128x64.</li>
+                            <li><strong>Tekstur Permukaan (Local Binary Patterns / LBP):</strong> Menangkap tekstur mikro jalan (aspal mulus pada kondisi lancar vs pola bodi mobil dan bayangan yang kompleks pada kondisi padat).</li>
+                            <li><strong>Kecerahan & Rasio Piksel Gelap:</strong> Menghitung mean, deviasi standar kecerahan, dan proporsi piksel gelap untuk mengantisipasi variasi pencahayaan dan bayangan kendaraan.</li>
+                            <li><strong>Standarisasi Fitur & Anti Kebocoran:</strong> Seluruh model diintegrasikan ke dalam <code>sklearn.pipeline.Pipeline</code> bersama <code>StandardScaler</code> untuk menjamin data test tidak mengalami data leakage.</li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <p>Proyek Tugas Kuliah Machine Learning &mdash; Sistem Deteksi Kemacetan Lalu Lintas &copy; 2026</p>
+        <p style="font-size: 0.75rem; margin-top: 0.25rem;">Dikembangkan menggunakan Python, Scikit-Learn, OpenCV, Flask, HTML, CSS, dan JavaScript Murni.</p>
+    </footer>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

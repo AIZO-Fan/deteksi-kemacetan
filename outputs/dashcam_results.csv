@@ -1,0 +1,11 @@
+file_name,predicted_label,confidence_pct,prob_Lancar,prob_Padat,prob_Ramai
+dashcam_empty_01.jpg,Lancar,92.0,92.0,1.5,6.5
+dashcam_empty_02.jpg,Lancar,86.0,86.0,6.5,7.5
+dashcam_high_01.jpg,Lancar,34.0,34.0,33.0,33.0
+dashcam_high_02.jpg,Ramai,84.97,2.04,12.99,84.97
+dashcam_low_01.jpg,Ramai,57.96,36.03,6.01,57.96
+dashcam_low_02.jpg,Lancar,87.0,87.0,4.5,8.5
+dashcam_medium_01.jpg,Ramai,64.38,21.1,14.52,64.38
+dashcam_medium_02.jpg,Lancar,49.5,49.5,9.5,41.0
+dashcam_traffic_jam_01.jpg,Padat,92.39,4.07,92.39,3.53
+dashcam_traffic_jam_02.jpg,Padat,90.25,4.56,90.25,5.2

@@ -1,0 +1,4 @@
+Model,CV F1-Macro,Test Accuracy,Test Macro-F1,Test Macro-Precision,Test Macro-Recall,Best Parameters
+K-Nearest Neighbors (KNN),0.7445 ± 0.0317,0.8313,0.7880,0.7958,0.7839,"{'model__n_neighbors': 7, 'model__weights': 'distance'}"
+Support Vector Machine (SVM RBF),0.7591 ± 0.0267,0.8344,0.8004,0.8021,0.7995,"{'model__C': 10.0, 'model__class_weight': 'balanced', 'model__gamma': 'scale'}"
+Random Forest,0.7592 ± 0.0465,0.8375,0.8133,0.8105,0.8203,"{'model__class_weight': 'balanced', 'model__max_depth': 25, 'model__n_estimators': 200}"
