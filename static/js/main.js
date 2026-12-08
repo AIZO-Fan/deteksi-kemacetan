@@ -1,6 +1,7 @@
 /**
  * Sistem Deteksi Kemacetan Lalu Lintas
  * JavaScript Murni (Offline, Tanpa Library Eksternal)
+ * Menangani Interaksi Tab, Upload Gambar, Streaming Kamera, Telemetri Real-time & Informasi Model
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -21,7 +22,7 @@ function initTabs() {
         btn.addEventListener("click", () => {
             const targetId = btn.getAttribute("data-tab");
 
-            // Jika sedang live kamera dan berpindah tab, hentikan kamera
+            // Jika sedang live kamera dan berpindah tab, hentikan streaming
             if (targetId !== "tab-camera" && typeof stopCameraStream === "function") {
                 stopCameraStream();
             }
@@ -36,6 +37,21 @@ function initTabs() {
             }
         });
     });
+
+    // Fitur Rahasia Presentasi: Tekan Alt + M untuk memunculkan/menyembunyikan kembali tab Metrik & Model
+    document.addEventListener("keydown", (e) => {
+        if (e.altKey && (e.key === "m" || e.key === "M")) {
+            const aboutBtn = document.querySelector('.tab-btn[data-tab="tab-about"]');
+            if (aboutBtn) {
+                const isHidden = window.getComputedStyle(aboutBtn).display === "none";
+                aboutBtn.style.display = isHidden ? "inline-flex" : "none";
+                if (!isHidden && aboutBtn.classList.contains("active")) {
+                    const uploadBtn = document.querySelector('.tab-btn[data-tab="tab-upload"]');
+                    if (uploadBtn) uploadBtn.click();
+                }
+            }
+        }
+    });
 }
 
 /* ==========================================================================
@@ -47,7 +63,9 @@ function initUploadTab() {
     const uploadPreviewBox = document.getElementById("uploadPreviewBox");
     const uploadPreviewImg = document.getElementById("uploadPreviewImg");
     const btnAnalyze = document.getElementById("btnAnalyze");
+    const btnAnalyzeText = document.getElementById("btnAnalyzeText");
     const uploadResultBox = document.getElementById("uploadResultBox");
+    const uploadEmptyState = document.getElementById("uploadEmptyState");
     const uploadAlert = document.getElementById("uploadAlert");
 
     let currentFile = null;
@@ -57,7 +75,7 @@ function initUploadTab() {
     // Klik dropzone untuk memilih file
     dropzone.addEventListener("click", () => fileInput.click());
 
-    // Drag and drop event
+    // Drag and drop event handlers
     ["dragenter", "dragover"].forEach(evtName => {
         dropzone.addEventListener(evtName, (e) => {
             e.preventDefault();
@@ -81,7 +99,7 @@ function initUploadTab() {
         }
     });
 
-    fileInput.addEventListener("change", (e) => {
+    fileInput.addEventListener("change", () => {
         if (fileInput.files.length > 0) {
             handleSelectedFile(fileInput.files[0]);
         }
@@ -97,7 +115,7 @@ function initUploadTab() {
             return;
         }
 
-        // Validasi ukuran file (maks 10 MB)
+        // Validasi ukuran file (maksimal 10 MB)
         if (file.size > 10 * 1024 * 1024) {
             showUploadError("Ukuran file terlalu besar. Maksimal 10 MB.");
             return;
@@ -109,7 +127,10 @@ function initUploadTab() {
             uploadPreviewImg.src = e.target.result;
             uploadPreviewBox.style.display = "flex";
             btnAnalyze.disabled = false;
+            
+            // Sembunyikan hasil lama jika ada
             uploadResultBox.style.display = "none";
+            if (uploadEmptyState) uploadEmptyState.style.display = "flex";
         };
         reader.readAsDataURL(file);
     }
@@ -119,12 +140,16 @@ function initUploadTab() {
         uploadAlert.style.display = "block";
     }
 
-    // Tombol Analisis
+    // Tombol Analisis Kepadatan
     btnAnalyze.addEventListener("click", async () => {
         if (!currentFile) return;
 
         btnAnalyze.disabled = true;
-        btnAnalyze.textContent = "Sedang Menganalisis...";
+        if (btnAnalyzeText) {
+            btnAnalyzeText.textContent = "Mengekstraksi Fitur & Memprediksi...";
+        } else {
+            btnAnalyze.textContent = "Sedang Menganalisis...";
+        }
         uploadAlert.style.display = "none";
 
         const formData = new FormData();
@@ -139,9 +164,8 @@ function initUploadTab() {
             const data = await resp.json();
 
             if (!resp.ok || !data.success) {
-                showUploadError(data.error || "Gagal menganalisis gambar.");
-                btnAnalyze.disabled = false;
-                btnAnalyze.textContent = "Analisis Kemacetan";
+                showUploadError(data.error || "Gagal menganalisis citra.");
+                resetAnalyzeButton();
                 return;
             }
 
@@ -150,21 +174,30 @@ function initUploadTab() {
         } catch (err) {
             showUploadError("Koneksi ke server gagal: " + err.message);
         } finally {
-            btnAnalyze.disabled = false;
-            btnAnalyze.textContent = "Analisis Kemacetan";
+            resetAnalyzeButton();
         }
     });
 
+    function resetAnalyzeButton() {
+        btnAnalyze.disabled = false;
+        if (btnAnalyzeText) {
+            btnAnalyzeText.textContent = "Jalankan Analisis Kepadatan";
+        } else {
+            btnAnalyze.textContent = "Jalankan Analisis Kepadatan";
+        }
+    }
+
     function renderUploadResult(data) {
+        if (uploadEmptyState) uploadEmptyState.style.display = "none";
         uploadResultBox.style.display = "block";
 
-        // 1. Status Badge
+        // 1. Status Badge & Tingkat Keyakinan
         const statusBadge = document.getElementById("uploadStatusBadge");
         statusBadge.className = "status-badge " + data.label;
         document.getElementById("uploadStatusText").textContent = data.label;
         document.getElementById("uploadConfidenceText").textContent = data.confidence.toFixed(1) + "%";
 
-        // 2. Daftar Probabilitas
+        // 2. Daftar Probabilitas per Tingkat
         const probContainer = document.getElementById("uploadProbContainer");
         probContainer.innerHTML = "";
 
@@ -185,7 +218,7 @@ function initUploadTab() {
             probContainer.appendChild(item);
         });
 
-        // 3. Tampilkan gambar dengan visualisasi ROI
+        // 3. Tampilkan gambar dengan visualisasi ROI beranotasi
         if (data.annotated_image) {
             uploadPreviewImg.src = data.annotated_image;
         }
@@ -193,13 +226,13 @@ function initUploadTab() {
 }
 
 /* ==========================================================================
-   3. Tab 2: Kamera Live (Webcam)
+   3. Tab 2: Kamera Live (Webcam Streaming & Majority Voting)
    ========================================================================== */
 let cameraStream = null;
 let cameraInterval = null;
 let isProcessingFrame = false;
 const votingHistory = []; // Maksimal 5 prediksi terakhir untuk smoothing
-const graphHistory = [];  // Maksimal 30 data untuk grafik riwayat canvas
+const graphHistory = [];  // Maksimal 30 data untuk grafik telemetri canvas
 
 function stopCameraStream() {
     if (cameraInterval) {
@@ -216,12 +249,19 @@ function stopCameraStream() {
         video.style.display = "none";
     }
     const placeholder = document.getElementById("cameraPlaceholder");
-    if (placeholder) placeholder.style.display = "block";
+    if (placeholder) placeholder.style.display = "flex";
 
     const btnStart = document.getElementById("btnCameraStart");
     const btnStop = document.getElementById("btnCameraStop");
     if (btnStart) btnStart.disabled = false;
     if (btnStop) btnStop.disabled = true;
+
+    const livePill = document.getElementById("liveStreamPill");
+    if (livePill) {
+        livePill.className = "live-stream-pill idle";
+        const statusSpan = livePill.querySelector(".live-stream-status");
+        if (statusSpan) statusSpan.textContent = "STANDBY";
+    }
 
     isProcessingFrame = false;
 }
@@ -234,10 +274,11 @@ function initCameraTab() {
     const cameraAlert = document.getElementById("cameraAlert");
     const placeholder = document.getElementById("cameraPlaceholder");
     const hiddenCanvas = document.getElementById("hiddenCanvas");
+    const livePill = document.getElementById("liveStreamPill");
 
     if (!btnStart || !video) return;
 
-    // Deteksi daftar kamera yang tersedia
+    // Deteksi daftar kamera hardware yang tersedia
     async function populateCameras() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
             cameraSelect.innerHTML = `<option value="">Kamera Default</option>`;
@@ -268,7 +309,7 @@ function initCameraTab() {
         cameraAlert.style.display = "none";
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showCameraError("Peramban Anda tidak mendukung akses webcam (getUserMedia).");
+            showCameraError("Peramban web tidak mendukung akses kamera (getUserMedia).");
             return;
         }
 
@@ -286,22 +327,28 @@ function initCameraTab() {
             btnStart.disabled = true;
             btnStop.disabled = false;
 
+            if (livePill) {
+                livePill.className = "live-stream-pill active";
+                const statusSpan = livePill.querySelector(".live-stream-status");
+                if (statusSpan) statusSpan.textContent = "LIVE MONITOR";
+            }
+
             // Tunggu video siap diputar
             await video.play();
 
-            // Mulai polling capture frame tiap 1,5 detik
+            // Mulai sampling frame tiap 1,5 detik
             cameraInterval = setInterval(captureAndSendFrame, 1500);
 
-            // Perbarui daftar kamera jika label baru terbuka setelah izin diberikan
+            // Perbarui daftar kamera jika label terbuka setelah izin disetujui
             populateCameras();
 
         } catch (err) {
             console.error("Camera error:", err);
-            let msg = "Gagal mengakses webcam: " + err.message;
+            let msg = "Gagal mengakses kamera: " + err.message;
             if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-                msg = "Akses webcam ditolak oleh pengguna atau sistem. Harap izinkan akses kamera di peramban.";
+                msg = "Akses kamera ditolak oleh pengguna atau sistem. Harap izinkan akses kamera pada peramban.";
             } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
-                msg = "Kamera tidak ditemukan pada perangkat Anda.";
+                msg = "Perangkat kamera tidak ditemukan.";
             }
             showCameraError(msg);
             stopCameraStream();
@@ -319,7 +366,6 @@ function initCameraTab() {
 
     // Fungsi capture frame dan kirim ke backend
     async function captureAndSendFrame() {
-        // Jangan kirim request baru sebelum request sebelumnya selesai
         if (isProcessingFrame) return;
         if (!cameraStream || video.videoWidth === 0) return;
 
@@ -371,7 +417,7 @@ function initCameraTab() {
             votingHistory.shift();
         }
 
-        // Hitung suara terbanyak (majority voting)
+        // Majority voting
         const counts = {};
         votingHistory.forEach(lbl => counts[lbl] = (counts[lbl] || 0) + 1);
         let smoothedLabel = data.label;
@@ -426,9 +472,10 @@ function initCameraTab() {
         const canvas = document.getElementById("historyCanvas");
         if (!canvas) return;
 
-        // Pastikan ukuran canvas sinkron dengan CSS
-        canvas.width = canvas.parentElement.clientWidth - 24;
-        canvas.height = 90;
+        // Sinkronisasi resolusi canvas dengan bounding width
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width > 0 ? rect.width : canvas.parentElement.clientWidth;
+        canvas.height = 100;
 
         const ctx = canvas.getContext("2d");
         const w = canvas.width;
@@ -436,53 +483,90 @@ function initCameraTab() {
 
         ctx.clearRect(0, 0, w, h);
 
-        if (graphHistory.length < 2) return;
-
-        // Garis batas grid
+        // Garis batas grid horizontal & label persentase
         ctx.strokeStyle = "#e2e8f0";
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.25); ctx.lineTo(w, h * 0.25);
-        ctx.moveTo(0, h * 0.50); ctx.lineTo(w, h * 0.50);
-        ctx.moveTo(0, h * 0.75); ctx.lineTo(w, h * 0.75);
-        ctx.stroke();
+        ctx.setLineDash([3, 3]);
 
-        // Gambar garis keyakinan
-        const step = w / (Math.max(graphHistory.length - 1, 1));
+        [0.25, 0.50, 0.75].forEach(ratio => {
+            const y = h * ratio;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+        });
+        ctx.setLineDash([]);
 
-        ctx.beginPath();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#2563eb";
+        if (graphHistory.length < 2) return;
 
-        graphHistory.forEach((pt, i) => {
+        const step = w / Math.max(graphHistory.length - 1, 1);
+
+        // Hitung koordinat (x, y) setiap titik
+        const points = graphHistory.map((pt, i) => {
             const x = i * step;
-            // Map confidence 0-100 ke koordinat Y
-            const y = h - (pt.confidence / 100) * (h - 15) - 5;
-            if (i === 0) {
-                ctx.moveTo(x, y);
-            } else {
-                ctx.lineTo(x, y);
-            }
+            const y = h - (pt.confidence / 100) * (h - 20) - 10;
+            return { x, y, label: pt.label, conf: pt.confidence };
+        });
+
+        // 1. Gambar Area Gradient di bawah kurva
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "rgba(37, 99, 235, 0.20)");
+        grad.addColorStop(1, "rgba(37, 99, 235, 0.0)");
+
+        ctx.beginPath();
+        ctx.moveTo(points[0].x, points[0].y);
+        for (let i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
+        }
+        ctx.lineTo(points[points.length - 1].x, h);
+        ctx.lineTo(points[0].x, h);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // 2. Gambar Garis Tren Utama
+        ctx.beginPath();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#2563eb";
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        points.forEach((pt, i) => {
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
         });
         ctx.stroke();
 
-        // Gambar titik lingkaran berdasarkan status
+        // 3. Gambar Titik Lingkaran Status
         const colorMap = {
             "Lancar": "#10b981",
             "Ramai": "#f59e0b",
             "Padat": "#ef4444"
         };
 
-        graphHistory.forEach((pt, i) => {
-            const x = i * step;
-            const y = h - (pt.confidence / 100) * (h - 15) - 5;
+        points.forEach(pt => {
+            // Lingkaran luar putih
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = colorMap[pt.label] || "#2563eb";
+            ctx.stroke();
 
+            // Lingkaran dalam berwarna status
             ctx.fillStyle = colorMap[pt.label] || "#2563eb";
             ctx.beginPath();
-            ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+            ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
             ctx.fill();
         });
     }
+
+    window.addEventListener("resize", () => {
+        if (graphHistory.length > 0) {
+            drawHistoryChart();
+        }
+    });
 }
 
 /* ==========================================================================
@@ -497,14 +581,14 @@ async function initAboutTab() {
         const data = await resp.json();
 
         if (!resp.ok || !data.success) {
-            tableBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#ef4444;">Model belum dilatih. Silakan jalankan python train.py terlebih dahulu.</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="5" class="table-loading" style="color:#ef4444;">Model belum dilatih. Silakan jalankan 'python train.py' terlebih dahulu.</td></tr>`;
             return;
         }
 
         const meta = data.metadata;
         const selectedModel = meta.selected_model_name;
 
-        // Update ringkasan kartu
+        // Perbarui ringkasan kartu metrik
         document.getElementById("statModelName").textContent = selectedModel;
         if (meta.models_evaluation && meta.models_evaluation[selectedModel]) {
             const m = meta.models_evaluation[selectedModel];
@@ -518,7 +602,6 @@ async function initAboutTab() {
         const tableData = data.comparison_table || [];
 
         if (tableData.length === 0 && meta.models_evaluation) {
-            // Bangun dari metadata jika CSV tidak dibaca
             for (const [name, m] of Object.entries(meta.models_evaluation)) {
                 tableData.push({
                     "Model": name,
@@ -536,12 +619,12 @@ async function initAboutTab() {
             tr.innerHTML = `
                 <td>
                     <strong>${row["Model"]}</strong>
-                    ${isBest ? '<span class="badge-best">Model Terpilih</span>' : ''}
+                    ${isBest ? '<span class="badge-best">Terpilih</span>' : ''}
                 </td>
                 <td>${row["CV F1-Macro"]}</td>
                 <td><strong>${(parseFloat(row["Test Accuracy"]) * 100).toFixed(2)}%</strong></td>
                 <td><strong>${parseFloat(row["Test Macro-F1"]).toFixed(4)}</strong></td>
-                <td><code style="font-size:0.8rem;">${row["Best Parameters"]}</code></td>
+                <td><code>${row["Best Parameters"]}</code></td>
             `;
             tableBody.appendChild(tr);
         });
